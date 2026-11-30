@@ -672,7 +672,21 @@ Qui est prévenu :
   Railway.
 
 À la main : onglet *Actions* → *Sonde de production* → *Run workflow*, ou
-`pnpm sonde:production` depuis un poste. ⚑ GitHub suspend un workflow
+`pnpm sonde:production` depuis un poste.
+
+⚑ **GitHub ne tient PAS les 10 minutes.** Il espace lui-même les workflows
+planifiés : en novembre 2026, la sonde a tourné en moyenne toutes les **6 à
+8 heures**. Elle a vu la panne Railway du 25 novembre — mais une panne de
+deux heures en plein service peut passer entre deux passages. Pour une
+vraie surveillance à la minute, ajouter **UptimeRobot** ou **Better Stack**
+(offre gratuite, `GET ‹service›/sante` toutes les 5 minutes) : la sonde
+GitHub reste le second regard, pas le seul.
+
+En cas d'échec, la sonde dit QUI a répondu : « RAILWAY ne sert plus aucune
+application sur ce domaine » (rien de déployé derrière l'adresse — service
+arrêté, abonnement ou crédits épuisés, domaine changé : notre code n'est
+pas en cause), « le SERVICE ne répond pas » (502 : planté, ou mauvais
+port), ou la migration qui manque. ⚑ GitHub suspend un workflow
 planifié après 60 jours sans activité sur le dépôt (il prévient par e-mail) :
 *Enable workflow* le relance. Une seconde sonde chez UptimeRobot ou Better
 Stack reste possible — elle ne dépend pas de GitHub.

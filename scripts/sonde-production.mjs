@@ -50,14 +50,21 @@ const cibles = [
     nom: 'Service de synchronisation',
     url: `${service}/sante`,
     saine: async (r) => {
-      const corps = await r.json().catch(() => null)
+      const texte = await r.text().catch(() => '')
+      let corps = null
+      try {
+        corps = JSON.parse(texte)
+      } catch {
+        // Pas du JSON : ce n'est PAS notre service qui a répondu (le nôtre
+        // répond toujours en JSON, même en erreur). C'est l'hébergeur.
+      }
       if (r.status === 200 && corps?.etat === 'ok') return null
       if (corps?.etat === 'schema_incomplet') {
         const m = (corps.migrationsManquantes ?? []).map((x) => x.migration).join(', ')
         return `migration(s) manquante(s) : ${m} — les ventes échouent tant qu'elles ne sont pas appliquées`
       }
       if (corps?.etat === 'degrade') return 'la base de données ne répond pas au service'
-      return `HTTP ${r.status}`
+      return diagnosticHebergeur(r, texte)
     },
   },
   ...(backoffice
@@ -70,6 +77,29 @@ const cibles = [
       ]
     : []),
 ]
+
+/**
+ * Un statut seul ne dit pas QUI a répondu. Le 25 novembre 2026, la sonde a
+ * affiché « HTTP 404 » pendant cinq jours : c'était Railway qui ne servait
+ * plus aucune application sur le domaine, pas notre service — et rien dans
+ * le journal ne permettait de le savoir. On lit donc le corps et les
+ * en-têtes de l'hébergeur, sans jamais les recopier en entier.
+ */
+function diagnosticHebergeur(r, texte) {
+  const extrait = texte.replace(/\s+/g, ' ').trim().slice(0, 160)
+  const railway = [...r.headers.keys()].filter((k) => k.startsWith('x-railway')).join(', ')
+  if (/application not found/i.test(texte) || r.headers.get('x-railway-fallback') === 'true') {
+    return (
+      `HTTP ${r.status} — RAILWAY ne sert plus aucune application sur ce domaine ` +
+      '(service arrêté ou supprimé, abonnement ou crédits épuisés, ou domaine changé). ' +
+      'Notre code n\'est pas en cause : ouvrir le tableau de bord Railway.'
+    )
+  }
+  if (r.status === 502 || /application failed to respond/i.test(texte)) {
+    return `HTTP ${r.status} — Railway est là mais le SERVICE ne répond pas (planté, ou mauvais port) : journaux Railway`
+  }
+  return `HTTP ${r.status}${railway ? ` [${railway}]` : ''}${extrait ? ` — « ${extrait} »` : ''}`
+}
 
 async function sonder(cible) {
   let derniere = ''
